@@ -1,0 +1,25 @@
+name: Bitrix preset checks
+
+on:
+  pull_request:
+    paths:
+      - server.js
+      - test/bitrix-preset.test.mjs
+      - scripts/bitrix-docker-smoke.mjs
+      - .github/workflows/bitrix-smoke.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bitrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.js && node --check client.js && node --test
+      - run: node scripts/bitrix-docker-smoke.mjs

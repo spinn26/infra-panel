@@ -171,6 +171,13 @@ docker compose up -d --build
 
 Settings, load history, and backups live in volumes and survive updates.
 
+### Bitrix preset (new sites)
+
+The Bitrix template uses the official `php:8.4.29-apache` image (PHP 8.4 is the minimum for new installations starting with Bitrix main module 26.1300.0). The patch tag is pinned so a cached older 8.4 release cannot silently be selected. Review and bump it when security releases are published. Existing site containers and the shared MariaDB are **not** migrated by this template update; test a backed-up copy of each existing site separately before changing its PHP version.
+
+Regression test (no Docker required): `node --test`. Runtime smoke test on a disposable Docker host: `node scripts/bitrix-docker-smoke.mjs` (pulls the PHP image, starts a temporary container on loopback, checks the required PHP modules and the installer page, and removes that container). This does not complete the Bitrix installation or migrate a database. Open `/bitrixsetup.php` on a new test site and finish installation before approving rollout.
+
+
 ## How it works
 
 - `server.js` is the HTTP server, API, built-in pages, backups, and S3 client. It talks to Docker directly through `/var/run/docker.sock`.
