@@ -793,12 +793,37 @@ const PRESETS = {
   },
 };
 
-const BITRIX_SETUP = `export DEBIAN_FRONTEND=noninteractive; \
-apt-get update -qq; apt-get install -y -qq libpng-dev libjpeg-dev libonig-dev libzip-dev unzip curl >/dev/null 2>&1; \
-docker-php-ext-install -j"$(nproc)" mysqli mbstring zip opcache >/dev/null 2>&1; \
-docker-php-ext-configure gd --with-jpeg >/dev/null 2>&1 && docker-php-ext-install -j"$(nproc)" gd >/dev/null 2>&1; \
-[ -f /var/www/html/bitrixsetup.php ] || curl -fsSL -o /var/www/html/bitrixsetup.php https://www.1c-bitrix.ru/download/bitrixsetup.php; \
-chown -R www-data:www-data /var/www/html; exec apache2-foreground`;
+const BITRIX_SETUP = `set -e
+export DEBIAN_FRONTEND=noninteractive
+missing=''
+for ext in mysqli mbstring zip opcache gd; do
+  module="$ext"
+  [ "$ext" != opcache ] || module='Zend OPcache'
+  if ! php -r 'exit(extension_loaded($argv[1]) ? 0 : 1);' "$module"; then
+    missing="$missing $ext"
+  fi
+done
+if [ -n "$missing" ]; then
+  apt-get update -qq
+  apt-get install -y -qq libpng-dev libjpeg-dev libonig-dev libzip-dev unzip curl
+  case " $missing " in *" gd "*) docker-php-ext-configure gd --with-jpeg ;; esac
+  docker-php-ext-install -j"$(nproc)" $missing
+fi
+php -r 'foreach (["mysqli","mbstring","zip","gd","Zend OPcache"] as $module) { if (!extension_loaded($module)) { fwrite(STDERR, "Missing PHP extension: ".$module.PHP_EOL); exit(1); } } echo "Bitrix PHP ".PHP_VERSION." modules ready".PHP_EOL;'
+if [ ! -s /var/www/html/bitrixsetup.php ] && [ ! -f /var/www/html/bitrix/.settings.php ]; then
+  tmp=$(mktemp /var/www/html/.bitrixsetup.XXXXXX)
+  trap 'rm -f "$tmp"' EXIT
+  if ! curl -fsSL --retry 2 --connect-timeout 15 --max-time 120 -o "$tmp" https://www.1c-bitrix.ru/download/scripts/bitrixsetup.php || [ ! -s "$tmp" ]; then
+    echo 'BitrixSetup: failed to download installer' >&2
+    exit 1
+  fi
+  php -l "$tmp"
+  chmod 0644 "$tmp"
+  mv -f "$tmp" /var/www/html/bitrixsetup.php
+  trap - EXIT
+fi
+chown -R www-data:www-data /var/www/html
+exec apache2-foreground`;
 
 const UBUNTU_SETUP = `export DEBIAN_FRONTEND=noninteractive; \
 apt-get update -qq; apt-get install -y -qq openssh-server curl >/dev/null 2>&1; \
