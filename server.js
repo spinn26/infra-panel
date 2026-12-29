@@ -766,7 +766,7 @@ const PRESETS = {
   },
   bitrix: {
     title: '1C-Битрикс: Управление сайтом',
-    image: 'php:8.2-apache',
+    image: 'php:8.4.29-apache',
     webroot: '/var/www/html',
     db: true,
     dbcreds: true,
